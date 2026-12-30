@@ -11,9 +11,9 @@ localStorage; the share text goes to the clipboard.
 
 ## Adding or changing a day's questions
 
-Everything is in `data/days.js`. Nothing else needs to change.
+Everything is in `days.js`. Nothing else needs to change.
 
-1. Open `data/days.js`.
+1. Open `days.js`.
 2. Copy the last set object, paste it after it, and set `date` to the new day (`YYYY-MM-DD`).
 3. Write 7 questions. Keep the rarity ladder in order:
 
@@ -48,13 +48,14 @@ set for the actual date is always better.
 ## Files
 
 ```
-index.html      markup for the five screens
-css/app.css     all styling (self-hosted fonts, generated art as backgrounds)
-js/app.js       game logic: daily set, depth rail, rarity moment, 404, results, share
-data/days.js    the question sets (edit this daily)
-img/            backgrounds, mascots, rarity medallions, UI plates
-fonts/          Rubik 900, Space Grotesk 700, JetBrains Mono 700
+index.html    markup for the five screens
+app.css       all styling (self-hosted fonts, generated art as backgrounds)
+app.js        game logic: daily set, depth rail, rarity moment, 404, results, share
+days.js       the question sets (edit this daily)
+*.webp        backgrounds, mascots, rarity medallions, UI plates
+*.woff2       Rubik 900, Space Grotesk 700, JetBrains Mono 700
 ```
+Everything sits at the repository root so the site works as plain static files with no build step.
 
 ## Running locally
 
