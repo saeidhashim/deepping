@@ -15,7 +15,8 @@
 </head>
 <body>
 <div id="app">
-  <div class="bg" id="bg"></div>
+  <div class="bg" id="bgA"></div>
+  <div class="bg" id="bgB"></div>
   <div class="tint" id="tint"></div>
 
   <!-- HOME -->
@@ -34,13 +35,16 @@
         <div class="micro" id="homeMicro">A new set drops at midnight</div>
         <div class="kbd-hint"><kbd>Enter</kbd> to play</div>
       </div>
-      <div class="home-ladder" id="homeLadder" aria-hidden="true"></div>
+      <div class="ladder home-ladder" id="homeLadder" aria-hidden="true"></div>
     </div>
   </section>
 
   <!-- QUESTION -->
-  <section class="screen s-q" id="scr-q" aria-label="Question">
-    <div class="rail" id="rail" aria-hidden="true"><div class="rail-art"></div></div>
+  <section class="screen s-q" id="scr-q" aria-label="Question" tabindex="-1">
+    <div class="rail" id="rail" aria-hidden="true">
+      <div class="rail-art"></div>
+      <div class="rail-fill" id="railFill"></div>
+    </div>
     <div class="inner anim">
       <div class="q-meta"><span class="layer" id="qLayer">L1 · SURFACE</span><span class="sep">/</span><span class="cat" id="qCat">HARDWARE</span></div>
       <div class="q-main">
@@ -51,8 +55,8 @@
         <div class="q-plates" id="plates" role="group" aria-label="Answer options"></div>
       </div>
       <div class="q-actions">
-        <button class="btn btn--gold" id="btnLock" disabled>Lock it in</button>
-        <div class="q-hint"><kbd>1</kbd>–<kbd>4</kbd> or <kbd>↑</kbd><kbd>↓</kbd> to pick · <kbd>Enter</kbd> to lock</div>
+        <button class="btn" id="btnLock" disabled>Lock it in</button>
+        <div class="q-hint"><kbd>1</kbd>–<kbd>4</kbd> or <kbd>↑</kbd><kbd>↓</kbd> to pick · <kbd>Enter</kbd> to lock · <kbd>Esc</kbd> home</div>
       </div>
     </div>
   </section>
@@ -72,7 +76,7 @@
         <div class="stepper" id="hitLadder"></div>
       </div>
       <div class="foot">
-        <button class="btn btn--gold" id="btnHitNext">Continue</button>
+        <button class="btn" id="btnHitNext">Continue</button>
         <div class="kbd-hint"><kbd>Enter</kbd> to continue</div>
       </div>
     </div>
@@ -82,7 +86,7 @@
   <section class="screen s-404" id="scr-miss" aria-label="Answer not found">
     <div class="inner anim">
       <div class="s404-head">
-        <div class="big">404</div>
+        <div class="big" id="mBig">404</div>
         <div class="sub mono">Answer not found</div>
         <div class="s404-held">
           <div class="held" id="mHeld"></div>
@@ -114,6 +118,7 @@
       </div>
       <div class="mid">
         <div class="tiles" id="rTiles"></div>
+        <div class="r-meta" id="rMeta"></div>
         <div class="panel share">
           <div class="mono">Share result · no spoilers</div>
           <pre class="share-body" id="rShare"></pre>

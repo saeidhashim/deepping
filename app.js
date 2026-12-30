@@ -75,6 +75,7 @@
   var idx = 0;       // current question index
   var sel = -1;      // selected option
   var cur = 'home';  // visible screen
+  var busy = false;  // locking in: ignore input during the commit beat
 
   /* ---------- chrome ---------- */
   var BG = {
@@ -85,9 +86,18 @@
     miss: ['bg-deep.webp', 'tint--deep'],
     r: ['bg-core.webp', 'tint--deep']
   };
+  var bgFront = 'bgA', lastBg = '';
   function paint(kind) {
     var b = BG[kind] || BG.home;
-    $('bg').style.backgroundImage = 'url("' + b[0] + '")';
+    if (kind !== lastBg) {
+      var incoming = bgFront === 'bgA' ? 'bgB' : 'bgA';
+      var inEl = $(incoming), outEl = $(bgFront);
+      inEl.style.backgroundImage = 'url("' + b[0] + '")';
+      inEl.classList.add('on');
+      outEl.classList.remove('on');
+      bgFront = incoming;
+      lastBg = kind;
+    }
     $('tint').className = 'tint ' + b[1];
   }
   var SCREENS = { home: 'scr-home', q: 'scr-q', hit: 'scr-hit', miss: 'scr-miss', r: 'scr-r' };
@@ -102,21 +112,32 @@
     var id = PRIMARY[cur];
     var el = id ? $(id) : null;
     if (el && !el.disabled) return focusEl(el);
-    if (cur === 'q') {
-      var p = $('plates').querySelector('.plate');
-      if (p) return focusEl(p);
-    }
+    if (cur === 'q') return focusEl($('scr-q'));   // nothing picked yet: keep the ring off the answers
     focusEl(document.body);
   }
 
+  /* every screen enters the same way: content rises in sequence, the old one leaves */
+  function stagger(el) {
+    var kids = el.children;
+    for (var i = 0; i < kids.length; i++) kids[i].style.setProperty('--i', String(i));
+  }
+
   function show(name, kind) {
-    Object.keys(SCREENS).forEach(function (k) { $(SCREENS[k]).classList.remove('on'); });
+    Object.keys(SCREENS).forEach(function (k) {
+      var el = $(SCREENS[k]);
+      if (k === name || !el.classList.contains('on')) { el.classList.remove('leaving'); return; }
+      el.classList.remove('on');
+      el.classList.add('leaving');
+      setTimeout(function () { el.classList.remove('leaving'); }, 220);
+    });
     var el = $(SCREENS[name]);
     cur = name;
+    var inner = el.querySelector('.inner');
+    stagger(inner);
     void el.offsetWidth;            // restart the entry animation
     el.classList.add('on');
     paint(kind || name);
-    if (name === 'q' || name === 'r') el.querySelector('.inner').scrollTop = 0;
+    if (name === 'q' || name === 'r') inner.scrollTop = 0;
     requestAnimationFrame(focusPrimary);
   }
   function toast(msg) {
@@ -131,6 +152,7 @@
     LAYERS.forEach(function (l, i) {
       var item = document.createElement('div');
       item.className = 'hl-item';
+      item.style.setProperty('--i', String(i + 4));
       item.innerHTML = '<i class="hl-dot"></i><span></span>';
       item.querySelector('.hl-dot').style.setProperty('--c', l.c);
       item.querySelector('span').textContent = l.name;
@@ -144,22 +166,35 @@
   function buildStepper(activeKey, color) {
     var box = $('hitLadder');
     box.innerHTML = '';
+    var active = RARITY_ORDER.indexOf(activeKey);
     RARITY_ORDER.forEach(function (key, i) {
       if (i) {
-        var s = document.createElement('span'); s.className = 'arrow'; s.textContent = '›'; box.appendChild(s);
+        var s = document.createElement('span'); s.className = 'arrow'; s.textContent = '›';
+        if (i <= active) s.classList.add('lit');
+        box.appendChild(s);
       }
       var step = document.createElement('div');
-      step.className = 'step' + (key === activeKey ? ' on' : '');
+      step.className = 'step';
       var img = document.createElement('img');
       img.src = RARITY[key].medal + '.webp';
       img.alt = '';
       img.width = 26; img.height = 26;
       var lab = document.createElement('span');
       lab.textContent = RARITY[key].label;
-      if (key === activeKey) { img.style.filter = 'drop-shadow(0 0 9px ' + rgba(color, .55) + ')'; lab.style.color = color; }
+      if (key === activeKey) { img.style.filter = 'drop-shadow(0 0 10px ' + rgba(color, .5) + ')'; lab.style.color = color; }
       step.appendChild(img); step.appendChild(lab);
       box.appendChild(step);
     });
+    /* light the ladder up to the rarity you just pulled, one socket at a time */
+    var steps = box.querySelectorAll('.step');
+    for (var i = 0; i < steps.length; i++) {
+      (function (el, n) {
+        if (n > active) return;
+        setTimeout(function () {
+          el.classList.add(n === active ? 'on' : 'lit');
+        }, 220 + n * 70);
+      })(steps[i], i);
+    }
   }
 
   /* ---------- home ---------- */
@@ -209,6 +244,8 @@
       n.style.setProperty('--c', layer.c);
       n.className = 'node' + (play.correct[i] ? ' done' : (i === idx ? ' now' : ''));
     }
+    var fill = $('railFill');
+    if (fill) fill.style.height = (idx * 15.33) + '%';
   }
   function renderQuestion() {
     var q = SET.questions[idx];
@@ -219,6 +256,7 @@
     $('qCat').textContent = q.cat;
     $('qRarity').textContent = r.label;
     $('qRarity').style.setProperty('--rc', r.c);
+    $('qRarity').style.setProperty('--rcg', rgba(r.c, .3));
     $('qText').textContent = q.q;
 
     var plates = $('plates');
@@ -228,6 +266,7 @@
       b.className = 'plate';
       b.type = 'button';
       b.dataset.i = String(i);
+      b.style.setProperty('--i', String(i));
       b.setAttribute('aria-pressed', 'false');
       b.innerHTML = '<span class="k">' + 'ABCD'[i] + '</span><span class="t"></span>';
       b.querySelector('.t').textContent = text;
@@ -235,12 +274,13 @@
       plates.appendChild(b);
     });
     sel = -1;
+    busy = false;
     $('btnLock').disabled = true;
     paintRail();
     show('q');
   }
   function select(i, focus) {
-    if (i < 0 || i > 3) return;
+    if (busy || i < 0 || i > 3) return;
     sel = i;
     var plates = $('plates').children;
     for (var k = 0; k < plates.length; k++) {
@@ -258,16 +298,29 @@
 
   /* ---------- answers ---------- */
   function lock() {
-    if (sel < 0 || idx >= 7) return;
+    if (busy || sel < 0 || idx >= 7) return;
     var q = SET.questions[idx];
     var right = sel === q.correct;
+    var picked = sel;
     play.picks[idx] = sel;
     play.correct[idx] = right;
     var st = load();
     st.plays = st.plays || {};
     st.plays[T] = play;
     save(st);
-    if (right) showHit(q); else showMiss(q);
+
+    busy = true;
+    var plates = $('plates').children;
+    for (var k = 0; k < plates.length; k++) {
+      if (k !== picked) plates[k].classList.add('plate--dim');
+    }
+    plates[picked].classList.add('plate--commit');
+    $('btnLock').disabled = true;
+
+    setTimeout(function () {
+      busy = false;
+      if (right) showHit(q); else showMiss(q);
+    }, 250);
   }
 
   function showHit(q) {
@@ -284,14 +337,12 @@
     $('hitTitle').style.setProperty('--hi', r.hi);
     $('hitTitle').style.setProperty('--lo', r.lo);
     $('hitSub').textContent = r.sub;
-    $('hitSub').style.color = gold ? '#E4D3A6' : '#C3D6EC';
 
     buildStepper(q.rarity, r.c);
 
     var last = idx === 6;
     var btn = $('btnHitNext');
     btn.textContent = last ? 'See result' : 'Continue';
-    btn.classList.toggle('btn--gold', gold);
     show('hit', gold ? 'hitGold' : 'hit');
   }
 
@@ -308,9 +359,14 @@
     $('mHeldCap').textContent = 'Depth held · L' + (idx + 1) + ' ' + LAYERS[idx].name;
     $('btnMissNext').textContent = idx === 6 ? 'See result' : 'Next hop';
     show('miss');
+    var big = $('mBig');
+    big.classList.remove('glitch');
+    void big.offsetWidth;
+    big.classList.add('glitch');
   }
 
   function advance() {
+    if (busy) return;
     idx++;
     if (idx >= 7) return finish();
     renderQuestion();
@@ -364,20 +420,22 @@
   function renderResults() {
     var depth = countCorrect();
     var layer = depth > 0 ? LAYERS[depth - 1] : LAYERS[0];
+    var rare = rarestHit();
     $('scr-r').style.setProperty('--rc', layer.c);
+    $('scr-r').style.setProperty('--rcg', rgba(layer.c, .3));
     $('rTitle').textContent = depth > 0 ? layer.name.toUpperCase() : 'SURFACE';
-    $('rTitle').style.setProperty('--rc', layer.c);
     $('rLine').textContent = depth + ' of 7 correct · ' + depth + (depth === 1 ? ' layer down' : ' layers down');
 
     var tiles = $('rTiles');
     tiles.innerHTML = '';
     for (var i = 0; i < 7; i++) {
       var d = document.createElement('div');
+      d.style.setProperty('--i', String(i));
       if (play.correct[i]) {
         var r = RARITY[SET.questions[i].rarity] || RARITY.surface;
         d.className = 'tile hit';
-        d.style.setProperty('--tc', rgba(r.c, .5));
-        d.style.setProperty('--tcg', rgba(r.c, .18));
+        d.style.setProperty('--tc', rgba(r.c, .55));
+        d.style.setProperty('--tcg', rgba(r.c, .2));
         d.title = r.label + ' · L' + (i + 1) + ' ' + LAYERS[i].name;
         d.innerHTML = '<img src="' + r.medal + '.webp" alt="' + r.label + '" width="40" height="40">';
       } else {
@@ -387,6 +445,21 @@
       }
       tiles.appendChild(d);
     }
+
+    var meta = $('rMeta');
+    meta.innerHTML = '';
+    var chip1 = document.createElement('span');
+    chip1.className = 'chip';
+    chip1.innerHTML = rare ? 'Rarest pull <b>' + RARITY[rare].label.toUpperCase() + '</b>' : 'No pulls today';
+    meta.appendChild(chip1);
+    var s = load();
+    if (s.streak && s.streak.last === T && s.streak.n > 1) {
+      var chip2 = document.createElement('span');
+      chip2.className = 'chip';
+      chip2.innerHTML = 'Streak <b>' + s.streak.n + ' days</b>';
+      meta.appendChild(chip2);
+    }
+
     $('rShare').textContent = shareText();
     $('rMascot').src = depth >= 4 ? 'mascot-hype.webp' : 'mascot-base.webp';
     $('rNext').textContent = 'Next set tomorrow · 7 new questions';
@@ -395,6 +468,7 @@
 
   /* ---------- actions ---------- */
   function startOrResume() {
+    if (busy) return;
     if (play && play.done) return renderResults();
     if (!play) {
       play = { picks: [], correct: [], done: false };
@@ -426,9 +500,8 @@
     var b = $('btnCopy');
     if (ok) {
       b.textContent = 'Copied';
-      b.classList.add('copied');
       toast('Result copied');
-      setTimeout(function () { b.textContent = 'Copy result'; b.classList.remove('copied'); }, 1800);
+      setTimeout(function () { b.textContent = 'Copy result'; }, 1800);
     } else {
       toast('Copy failed · select the text');
     }
@@ -480,7 +553,7 @@
     }
 
     if (e.key === 'Escape') {
-      if (cur === 'r' || cur === 'hit' || cur === 'miss') { e.preventDefault(); renderHome(); }
+      if (cur === 'q' || cur === 'r' || cur === 'hit' || cur === 'miss') { e.preventDefault(); renderHome(); }
       return;
     }
     if (cur === 'r' && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); copyResult(); }
