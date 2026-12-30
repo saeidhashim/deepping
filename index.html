@@ -19,7 +19,7 @@
   <div class="tint" id="tint"></div>
 
   <!-- HOME -->
-  <section class="screen s-home" id="scr-home">
+  <section class="screen s-home" id="scr-home" aria-label="Home">
     <div class="inner anim">
       <div class="eyebrow">Daily tech trivia</div>
       <h1 class="logo"><span class="l1">DEEP</span><span class="l2">PING</span></h1>
@@ -32,13 +32,15 @@
         <div class="set-line" id="setLine">Set #001</div>
         <button class="btn" id="btnPlay">Play today's set</button>
         <div class="micro" id="homeMicro">A new set drops at midnight</div>
+        <div class="kbd-hint"><kbd>Enter</kbd> to play</div>
       </div>
+      <div class="home-ladder" id="homeLadder" aria-hidden="true"></div>
     </div>
   </section>
 
   <!-- QUESTION -->
-  <section class="screen s-q" id="scr-q">
-    <div class="rail" id="rail"><div class="rail-art"></div></div>
+  <section class="screen s-q" id="scr-q" aria-label="Question">
+    <div class="rail" id="rail" aria-hidden="true"><div class="rail-art"></div></div>
     <div class="inner anim">
       <div class="q-meta"><span class="layer" id="qLayer">L1 · SURFACE</span><span class="sep">/</span><span class="cat" id="qCat">HARDWARE</span></div>
       <div class="q-main">
@@ -46,58 +48,66 @@
           <div class="q-cat" id="qRarity">SURFACE</div>
           <h2 class="q-text" id="qText"></h2>
         </div>
-        <div class="q-plates" id="plates"></div>
+        <div class="q-plates" id="plates" role="group" aria-label="Answer options"></div>
       </div>
-      <button class="btn btn--gold" id="btnLock" disabled>Lock it in</button>
-      <div class="q-hint">Tap an answer · or press 1–4</div>
+      <div class="q-actions">
+        <button class="btn btn--gold" id="btnLock" disabled>Lock it in</button>
+        <div class="q-hint"><kbd>1</kbd>–<kbd>4</kbd> or <kbd>↑</kbd><kbd>↓</kbd> to pick · <kbd>Enter</kbd> to lock</div>
+      </div>
     </div>
   </section>
 
   <!-- RARITY HIT -->
-  <section class="screen s-hit" id="scr-hit">
+  <section class="screen s-hit" id="scr-hit" aria-label="Answer accepted">
     <div class="inner anim">
-      <img class="medal" id="hitMedal" alt="" width="272" height="272">
-      <div>
+      <div class="medal-stage">
+        <span class="medal-glow"></span>
+        <img class="medal" id="hitMedal" src="medal-surface.webp" alt="" width="272" height="272">
+        <span class="medal-pedestal"></span>
+      </div>
+      <div class="hit-copy">
         <div class="eyebrow kicker" id="hitKicker">Rarity</div>
         <h1 class="title" id="hitTitle">CACHED</h1>
         <p class="sub" id="hitSub"></p>
+        <div class="stepper" id="hitLadder"></div>
       </div>
       <div class="foot">
-        <div class="ladder" id="hitLadder"></div>
         <button class="btn btn--gold" id="btnHitNext">Continue</button>
+        <div class="kbd-hint"><kbd>Enter</kbd> to continue</div>
       </div>
     </div>
   </section>
 
   <!-- 404 MISS -->
-  <section class="screen s-404" id="scr-miss">
+  <section class="screen s-404" id="scr-miss" aria-label="Answer not found">
     <div class="inner anim">
-      <div>
+      <div class="s404-head">
         <div class="big">404</div>
         <div class="sub mono">Answer not found</div>
+        <div class="s404-held">
+          <div class="held" id="mHeld"></div>
+          <div class="held-cap" id="mHeldCap"></div>
+        </div>
       </div>
-      <div class="mid">
+      <div class="s404-body">
         <div class="panel">
           <div class="mono dim">The answer was</div>
           <div class="ans" id="mAns"></div>
           <p class="why" id="mWhy"></p>
         </div>
-        <div>
-          <div class="held" id="mHeld"></div>
-          <div class="held-cap" id="mHeldCap"></div>
-        </div>
       </div>
-      <div class="bot">
+      <div class="s404-foot">
         <img class="e-mascot" src="mascot-glitch.webp" alt="" width="150" height="150">
         <button class="btn btn--sm" id="btnMissNext">Next hop</button>
+        <div class="kbd-hint"><kbd>Enter</kbd> to continue</div>
       </div>
     </div>
   </section>
 
   <!-- RESULTS -->
-  <section class="screen s-r" id="scr-r">
+  <section class="screen s-r" id="scr-r" aria-label="Results">
     <div class="inner anim">
-      <div>
+      <div class="r-head">
         <div class="mono dim">You reached</div>
         <h1 class="title" id="rTitle">SURFACE</h1>
         <div class="line" id="rLine"></div>
@@ -114,12 +124,13 @@
         <div class="line next" id="rNext"></div>
         <button class="btn" id="btnCopy">Copy result</button>
         <button class="linkbtn" id="btnHome">Back to home</button>
+        <div class="kbd-hint"><kbd>C</kbd> copy · <kbd>Esc</kbd> home</div>
       </div>
     </div>
   </section>
 
   <div class="grain"></div>
-  <div class="toast" id="toast">Copied</div>
+  <div class="toast" id="toast" role="status" aria-live="polite">Copied</div>
 </div>
 <script src="days.js"></script>
 <script src="app.js"></script>

@@ -40,6 +40,12 @@
   function daysBetween(a, b) {
     return Math.round((Date.parse(b + 'T00:00:00') - Date.parse(a + 'T00:00:00')) / 86400000);
   }
+  function rgba(hex, a) {
+    var h = hex.replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
 
   var SETS = (DATA.sets || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   var START = DATA.startDate || (SETS[0] ? SETS[0].date : null);
@@ -68,6 +74,7 @@
   var play = null;   // today's play record
   var idx = 0;       // current question index
   var sel = -1;      // selected option
+  var cur = 'home';  // visible screen
 
   /* ---------- chrome ---------- */
   var BG = {
@@ -84,17 +91,75 @@
     $('tint').className = 'tint ' + b[1];
   }
   var SCREENS = { home: 'scr-home', q: 'scr-q', hit: 'scr-hit', miss: 'scr-miss', r: 'scr-r' };
+  var PRIMARY = { home: 'btnPlay', q: 'btnLock', hit: 'btnHitNext', miss: 'btnMissNext', r: 'btnCopy' };
+
+  function focusEl(el) {
+    if (!el) return;
+    try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+  }
+  /* Put the caret on the screen's main action so Enter/Space always has a target. */
+  function focusPrimary() {
+    var id = PRIMARY[cur];
+    var el = id ? $(id) : null;
+    if (el && !el.disabled) return focusEl(el);
+    if (cur === 'q') {
+      var p = $('plates').querySelector('.plate');
+      if (p) return focusEl(p);
+    }
+    focusEl(document.body);
+  }
+
   function show(name, kind) {
     Object.keys(SCREENS).forEach(function (k) { $(SCREENS[k]).classList.remove('on'); });
     var el = $(SCREENS[name]);
+    cur = name;
     void el.offsetWidth;            // restart the entry animation
     el.classList.add('on');
     paint(kind || name);
     if (name === 'q' || name === 'r') el.querySelector('.inner').scrollTop = 0;
+    requestAnimationFrame(focusPrimary);
   }
   function toast(msg) {
     var t = $('toast'); t.textContent = msg; t.classList.add('on');
     clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('on'); }, 1700);
+  }
+
+  /* ---------- shared art bits ---------- */
+  function buildHomeLadder() {
+    var box = $('homeLadder');
+    if (!box || box.children.length) return;
+    LAYERS.forEach(function (l, i) {
+      var item = document.createElement('div');
+      item.className = 'hl-item';
+      item.innerHTML = '<i class="hl-dot"></i><span></span>';
+      item.querySelector('.hl-dot').style.setProperty('--c', l.c);
+      item.querySelector('span').textContent = l.name;
+      box.appendChild(item);
+      if (i < LAYERS.length - 1) {
+        var ln = document.createElement('i'); ln.className = 'hl-line'; box.appendChild(ln);
+      }
+    });
+  }
+
+  function buildStepper(activeKey, color) {
+    var box = $('hitLadder');
+    box.innerHTML = '';
+    RARITY_ORDER.forEach(function (key, i) {
+      if (i) {
+        var s = document.createElement('span'); s.className = 'arrow'; s.textContent = '›'; box.appendChild(s);
+      }
+      var step = document.createElement('div');
+      step.className = 'step' + (key === activeKey ? ' on' : '');
+      var img = document.createElement('img');
+      img.src = RARITY[key].medal + '.webp';
+      img.alt = '';
+      img.width = 26; img.height = 26;
+      var lab = document.createElement('span');
+      lab.textContent = RARITY[key].label;
+      if (key === activeKey) { img.style.filter = 'drop-shadow(0 0 9px ' + rgba(color, .55) + ')'; lab.style.color = color; }
+      step.appendChild(img); step.appendChild(lab);
+      box.appendChild(step);
+    });
   }
 
   /* ---------- home ---------- */
@@ -118,6 +183,7 @@
       b.textContent = "Play today's set";
       $('homeMicro').textContent = 'A new set drops at midnight';
     }
+    buildHomeLadder();
     show('home');
   }
 
@@ -129,6 +195,10 @@
       var n = document.createElement('div');
       n.className = 'node';
       n.style.top = (4 + i * 15.33) + '%';
+      var lab = document.createElement('span');
+      lab.className = 'nlab';
+      lab.textContent = LAYERS[i].name;
+      n.appendChild(lab);
       rail.appendChild(n);
     }
   }
@@ -143,12 +213,12 @@
   function renderQuestion() {
     var q = SET.questions[idx];
     var layer = LAYERS[idx];
+    var r = RARITY[q.rarity] || RARITY.surface;
     $('qLayer').textContent = 'L' + (idx + 1) + ' · ' + layer.name.toUpperCase();
     $('qLayer').style.setProperty('--lc', layer.c);
     $('qCat').textContent = q.cat;
-    var r = RARITY[q.rarity] || RARITY.surface;
     $('qRarity').textContent = r.label;
-    $('qRarity').style.color = r.c;
+    $('qRarity').style.setProperty('--rc', r.c);
     $('qText').textContent = q.q;
 
     var plates = $('plates');
@@ -157,6 +227,8 @@
       var b = document.createElement('button');
       b.className = 'plate';
       b.type = 'button';
+      b.dataset.i = String(i);
+      b.setAttribute('aria-pressed', 'false');
       b.innerHTML = '<span class="k">' + 'ABCD'[i] + '</span><span class="t"></span>';
       b.querySelector('.t').textContent = text;
       b.addEventListener('click', function () { select(i); });
@@ -167,11 +239,21 @@
     paintRail();
     show('q');
   }
-  function select(i) {
+  function select(i, focus) {
+    if (i < 0 || i > 3) return;
     sel = i;
     var plates = $('plates').children;
-    for (var k = 0; k < plates.length; k++) plates[k].classList.toggle('plate--on', k === i);
+    for (var k = 0; k < plates.length; k++) {
+      var on = k === i;
+      plates[k].classList.toggle('plate--on', on);
+      plates[k].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
     $('btnLock').disabled = false;
+    if (focus) focusEl(plates[i]);
+  }
+  function moveSel(d) {
+    var n = sel < 0 ? (d > 0 ? 0 : 3) : Math.min(3, Math.max(0, sel + d));
+    select(n, true);
   }
 
   /* ---------- answers ---------- */
@@ -191,29 +273,25 @@
   function showHit(q) {
     var r = RARITY[q.rarity] || RARITY.surface;
     var gold = q.rarity === 'zeroday';
+    var scr = $('scr-hit');
+    scr.style.setProperty('--rc', r.c);
+    scr.style.setProperty('--rcg', rgba(r.c, .34));
     $('hitMedal').src = r.medal + '.webp';
     $('hitKicker').textContent = gold ? 'Rarest pull' : 'Answer accepted';
+    $('hitKicker').style.color = r.c;
     $('hitTitle').textContent = r.label.toUpperCase();
     $('hitTitle').style.setProperty('--rc', r.c);
     $('hitTitle').style.setProperty('--hi', r.hi);
     $('hitTitle').style.setProperty('--lo', r.lo);
     $('hitSub').textContent = r.sub;
-    $('hitSub').style.color = gold ? '#D9C9A2' : '#BFD2EA';
+    $('hitSub').style.color = gold ? '#E4D3A6' : '#C3D6EC';
 
-    var ladder = $('hitLadder');
-    ladder.innerHTML = '';
-    RARITY_ORDER.forEach(function (key, i) {
-      if (i) {
-        var s = document.createElement('span'); s.className = 'sep'; s.textContent = '›'; ladder.appendChild(s);
-      }
-      var el = document.createElement(i === RARITY_ORDER.indexOf(q.rarity) ? 'b' : 'span');
-      el.textContent = RARITY[key].label;
-      if (el.tagName === 'B') el.style.setProperty('--rc', r.c);
-      ladder.appendChild(el);
-    });
+    buildStepper(q.rarity, r.c);
 
     var last = idx === 6;
-    $('btnHitNext').textContent = last ? 'See result' : 'Continue';
+    var btn = $('btnHitNext');
+    btn.textContent = last ? 'See result' : 'Continue';
+    btn.classList.toggle('btn--gold', gold);
     show('hit', gold ? 'hitGold' : 'hit');
   }
 
@@ -286,6 +364,7 @@
   function renderResults() {
     var depth = countCorrect();
     var layer = depth > 0 ? LAYERS[depth - 1] : LAYERS[0];
+    $('scr-r').style.setProperty('--rc', layer.c);
     $('rTitle').textContent = depth > 0 ? layer.name.toUpperCase() : 'SURFACE';
     $('rTitle').style.setProperty('--rc', layer.c);
     $('rLine').textContent = depth + ' of 7 correct · ' + depth + (depth === 1 ? ' layer down' : ' layers down');
@@ -296,10 +375,14 @@
       var d = document.createElement('div');
       if (play.correct[i]) {
         var r = RARITY[SET.questions[i].rarity] || RARITY.surface;
-        d.className = 'tile';
-        d.innerHTML = '<img src="' + r.medal + '.webp" alt="' + r.label + '" width="44" height="44">';
+        d.className = 'tile hit';
+        d.style.setProperty('--tc', rgba(r.c, .5));
+        d.style.setProperty('--tcg', rgba(r.c, .18));
+        d.title = r.label + ' · L' + (i + 1) + ' ' + LAYERS[i].name;
+        d.innerHTML = '<img src="' + r.medal + '.webp" alt="' + r.label + '" width="40" height="40">';
       } else {
         d.className = 'tile miss';
+        d.title = 'Missed · L' + (i + 1) + ' ' + LAYERS[i].name;
         d.textContent = '×';
       }
       tiles.appendChild(d);
@@ -351,6 +434,58 @@
     }
   }
 
+  /* ---------- keyboard ---------- */
+  var root = document.documentElement;
+  function kbMode(on) { root.classList.toggle('kb', !!on); }
+  document.addEventListener('pointerdown', function () { kbMode(false); }, true);
+  document.addEventListener('mousedown', function () { kbMode(false); }, true);
+
+  function isSpace(e) { return e.key === ' ' || e.key === 'Spacebar' || e.code === 'Space'; }
+  function isEnter(e) { return e.key === 'Enter'; }
+
+  function onKey(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    kbMode(true);
+
+    if (cur === 'q') {
+      var k = e.key;
+      if (k >= '1' && k <= '4') { e.preventDefault(); select(Number(k) - 1, true); return; }
+      var letter = (k || '').toLowerCase();
+      if (letter.length === 1 && 'abcd'.indexOf(letter) >= 0) { e.preventDefault(); select('abcd'.indexOf(letter), true); return; }
+      if (k === 'ArrowDown' || k === 'ArrowRight') { e.preventDefault(); moveSel(1); return; }
+      if (k === 'ArrowUp' || k === 'ArrowLeft') { e.preventDefault(); moveSel(-1); return; }
+      if (isEnter(e) || isSpace(e)) {
+        e.preventDefault();
+        var ae = document.activeElement;
+        var plate = ae && ae.closest ? ae.closest('.plate') : null;
+        if (plate) {
+          var pi = Number(plate.dataset.i);
+          if (sel === pi) lock(); else select(pi, true);
+        } else if (sel >= 0) {
+          lock();
+        } else {
+          select(0, true);
+        }
+        return;
+      }
+    } else {
+      if (isEnter(e) || isSpace(e)) {
+        var a2 = document.activeElement;
+        if (a2 && (a2.tagName === 'BUTTON' || a2.tagName === 'A')) return;  // native activation
+        e.preventDefault();
+        var id = PRIMARY[cur], el = id ? $(id) : null;
+        if (el && !el.disabled) el.click();
+        return;
+      }
+    }
+
+    if (e.key === 'Escape') {
+      if (cur === 'r' || cur === 'hit' || cur === 'miss') { e.preventDefault(); renderHome(); }
+      return;
+    }
+    if (cur === 'r' && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); copyResult(); }
+  }
+
   /* ---------- wiring ---------- */
   function boot() {
     T = keyOf(new Date());
@@ -373,15 +508,7 @@
     $('btnCopy').addEventListener('click', copyResult);
     $('btnHome').addEventListener('click', renderHome);
 
-    document.addEventListener('keydown', function (e) {
-      if (!$('scr-q').classList.contains('on')) {
-        if ((e.key === 'Enter' || e.key === ' ') && $('scr-hit').classList.contains('on')) { e.preventDefault(); advance(); }
-        if ((e.key === 'Enter' || e.key === ' ') && $('scr-miss').classList.contains('on')) { e.preventDefault(); advance(); }
-        return;
-      }
-      if (e.key >= '1' && e.key <= '4') { select(Number(e.key) - 1); }
-      else if (e.key === 'Enter' && sel >= 0) { lock(); }
-    });
+    document.addEventListener('keydown', onKey);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
