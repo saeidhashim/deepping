@@ -18,7 +18,7 @@ body{font-family:var(--f-body);color:var(--text);font-size:15px;line-height:1.45
   display:flex;align-items:center;justify-content:center}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
-#app{position:relative;width:100%;max-width:520px;height:100dvh;margin:0 auto;overflow:hidden;background:#05070E}
+#app{position:relative;width:100%;max-width:440px;height:100dvh;margin:0 auto;overflow:hidden;background:#05070E}
 @media (min-width:560px){
   #app{height:min(100dvh - 36px, 900px);border-radius:26px;overflow:hidden;
     box-shadow:0 40px 110px rgba(0,0,0,.75),0 0 0 1px rgba(120,180,255,.14)}
@@ -57,7 +57,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 }
 
 /* art components */
-.panel{background:url(ui-panel.webp) center/100% 100% no-repeat;padding:24px 24px}
+.panel{background:url(ui-panel.webp) center/100% 100% no-repeat;padding:28px 26px}
 .btn{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:80px;flex:0 0 auto;
   background:url(ui-btn-mint.webp) center/100% 100% no-repeat;
   font-family:var(--f-display);font-weight:900;font-size:18px;letter-spacing:.08em;text-transform:uppercase;
@@ -107,7 +107,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .q-meta .layer{color:var(--lc,#FFC24B)}
 .q-meta .sep{color:#3C4756}
 .q-meta .cat{color:#93A8C6}
-.q-panel{padding:22px 22px}
+.q-panel{padding:26px 26px}
 .q-cat{font-family:var(--f-mono);font-size:9px;font-weight:700;letter-spacing:.26em;text-transform:uppercase;
   color:var(--amber);margin-bottom:10px}
 .q-text{font-family:var(--f-display);font-weight:900;font-size:clamp(20px,5.6vw,25px);line-height:1.2;letter-spacing:-.01em}
@@ -197,7 +197,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   .s-q .inner{padding:18px 16px 14px 70px;gap:9px}
   .q-text{font-size:19px}
   .q-panel{padding:15px 18px}
-  .q-cat{margin-bottom:7px}
+  .q-cat{margin-bottom:9px}
   .plate{min-height:55px;font-size:14.5px;padding:8px 16px}
   .q-plates{gap:7px}
   .q-main{gap:9px}
